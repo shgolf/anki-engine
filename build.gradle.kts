@@ -28,6 +28,8 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.testcontainers:junit-jupiter")
     testImplementation("org.testcontainers:postgresql")
+    // Use Java 16+ built-in Unix domain socket transport instead of JNA (fixes Apple Silicon / arm64)
+    testImplementation("com.github.docker-java:docker-java-transport-zerodep:3.4.1")
 }
 
 dependencyManagement {

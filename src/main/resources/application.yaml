@@ -1,7 +1,9 @@
 anki:
-  vault-path: /home/spica0919/obsidian-vault
+  vault-path: ${ANKI_VAULT_PATH:/home/spica0919/obsidian-vault}
 
 spring:
+  main:
+    web-application-type: none
   datasource:
     url: jdbc:postgresql://localhost:5432/anki
     username: anki

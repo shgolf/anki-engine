@@ -16,6 +16,6 @@ public interface CardRepository extends JpaRepository<Card, UUID> {
     @Query("SELECT c FROM Card c WHERE c.archived = false AND c.suspended = false")
     List<Card> findActive();
 
-    @Query("SELECT c FROM Card c WHERE CAST(c.id AS string) LIKE :prefix% AND c.archived = false")
+    @Query(value = "SELECT * FROM cards WHERE id::text LIKE :prefix% AND archived = false", nativeQuery = true)
     List<Card> findByIdPrefix(@Param("prefix") String prefix);
 }
