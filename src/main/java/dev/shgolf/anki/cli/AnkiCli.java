@@ -77,13 +77,14 @@ public class AnkiCli implements ApplicationRunner {
         System.out.println("Syncing vault: " + vault);
         SyncService.SyncSummary s = syncService.sync(vault);
         System.out.printf("新規: %d件 / 更新: %d件 / アーカイブ: %d件 / id付与: %d件 / 不正カード: %d件%n",
-            s.inserted(), s.updated(), s.archived(), s.assignedIds(), s.invalidFiles().size());
+            s.inserted(), s.updated(), s.archived(), s.assignedIdFiles().size(), s.invalidFiles().size());
         if (!s.invalidFiles().isEmpty()) {
             System.out.println("不正カード一覧:");
             s.invalidFiles().forEach(f -> System.out.println("  " + f));
         }
-        if (s.assignedIds() > 0) {
-            System.out.println("id を付与したファイルは vault を確認してください。");
+        if (!s.assignedIdFiles().isEmpty()) {
+            System.out.println("id を付与したファイル一覧(忘れずに git commit してください):");
+            s.assignedIdFiles().forEach(f -> System.out.println("  " + f));
         }
     }
 
@@ -98,15 +99,19 @@ public class AnkiCli implements ApplicationRunner {
             return;
         }
 
+        Map<UUID, Card> cards = new HashMap<>();
+        cardRepo.findAllById(due.stream().map(ReviewState::getCardId).toList())
+            .forEach(c -> cards.put(c.getId(), c));
+
         System.out.printf("%-8s  %-10s  %s%n", "ID", "デッキ", "質問");
         System.out.println("-".repeat(72));
         for (ReviewState rs : due) {
-            cardRepo.findById(rs.getCardId()).ifPresent(card -> {
-                String shortId = card.getId().toString().substring(0, 8);
-                String q = card.getQuestion().replaceAll("\\s+", " ");
-                if (q.length() > 60) q = q.substring(0, 60) + "...";
-                System.out.printf("%-8s  %-10s  %s%n", shortId, card.getDeck(), q);
-            });
+            Card card = cards.get(rs.getCardId());
+            if (card == null) continue;
+            String shortId = card.getId().toString().substring(0, 8);
+            String q = card.getQuestion().replaceAll("\\s+", " ");
+            if (q.length() > 60) q = q.substring(0, 60) + "...";
+            System.out.printf("%-8s  %-10s  %s%n", shortId, card.getDeck(), q);
         }
         System.out.printf("%n合計: %d件%n", due.size());
     }
@@ -146,21 +151,24 @@ public class AnkiCli implements ApplicationRunner {
         LocalDate today = LocalDate.now(JST);
         OffsetDateTime sevenDaysAgo = OffsetDateTime.now(JST).minusDays(7);
 
-        List<Card> allCards = cardRepo.findByArchivedFalse();
-        Map<String, List<Card>> byDeck = allCards.stream().collect(Collectors.groupingBy(Card::getDeck));
-        List<ReviewLog> recentLogs = reviewLogRepo.findSince(sevenDaysAgo);
+        Map<UUID, Card> cardById = new HashMap<>();
+        cardRepo.findAll().forEach(c -> cardById.put(c.getId(), c));
+
+        Map<String, List<Card>> byDeck = cardById.values().stream()
+            .filter(c -> !c.isArchived())
+            .collect(Collectors.groupingBy(Card::getDeck));
+
         Map<String, List<ReviewLog>> logsByDeck = new HashMap<>();
-        for (ReviewLog log : recentLogs) {
-            cardRepo.findById(log.getCardId()).ifPresent(c ->
-                logsByDeck.computeIfAbsent(c.getDeck(), k -> new ArrayList<>()).add(log));
+        for (ReviewLog log : reviewLogRepo.findSince(sevenDaysAgo)) {
+            Card c = cardById.get(log.getCardId());
+            if (c != null) logsByDeck.computeIfAbsent(c.getDeck(), k -> new ArrayList<>()).add(log);
         }
 
-        List<ReviewState> dueToday = reviewStateRepo.findDueToday(today);
-        Map<String, Long> dueTodayByDeck = dueToday.stream()
-            .collect(Collectors.groupingBy(rs -> {
-                return cardRepo.findById(rs.getCardId())
-                    .map(Card::getDeck).orElse("unknown");
-            }, Collectors.counting()));
+        // findDueToday already excludes archived cards, so the lookup never misses
+        Map<String, Long> dueTodayByDeck = reviewStateRepo.findDueToday(today).stream()
+            .collect(Collectors.groupingBy(
+                rs -> cardById.get(rs.getCardId()).getDeck(),
+                Collectors.counting()));
 
         System.out.printf("%-12s  %6s  %6s  %8s%n", "デッキ", "総数", "今日", "7日正答率");
         System.out.println("-".repeat(40));

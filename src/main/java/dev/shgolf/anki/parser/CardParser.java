@@ -71,8 +71,12 @@ public class CardParser {
         Object rawId = meta.get("id");
         if (rawId == null || rawId.toString().isBlank()) {
             id = UUID.randomUUID();
+            // If the id cannot be persisted to the file, skip the card entirely:
+            // inserting it anyway would generate a different UUID (= duplicate card) on the next sync
+            if (!writeIdToFile(file, raw, id)) {
+                return Optional.empty();
+            }
             idWasAssigned = true;
-            writeIdToFile(file, raw, id);
         } else {
             try {
                 id = UUID.fromString(rawId.toString().trim());
@@ -134,17 +138,21 @@ public class CardParser {
         return List.of();
     }
 
-    private void writeIdToFile(Path file, String originalContent, UUID id) {
-        // Insert "id: <uuid>" as the first line inside the frontmatter block
+    private boolean writeIdToFile(Path file, String originalContent, UUID id) {
+        // Insert "id: <uuid>" as the first line inside the frontmatter block,
+        // preserving the file's existing line ending style (DESIGN 2.5)
+        String newline = originalContent.contains("\r\n") ? "\r\n" : "\n";
         String updated = originalContent.replaceFirst(
-            "(?m)^---\\r?\\n",
-            "---\nid: " + id + "\n"
+            "\\A---\\R",
+            Matcher.quoteReplacement("---" + newline + "id: " + id + newline)
         );
         try {
             Files.writeString(file, updated, StandardCharsets.UTF_8);
             log.info("Assigned id {} to {}", id, file);
+            return true;
         } catch (IOException e) {
-            log.warn("Cannot write id to {}: {}", file, e.getMessage());
+            log.warn("Cannot write id to {}, skipping card: {}", file, e.getMessage());
+            return false;
         }
     }
 }

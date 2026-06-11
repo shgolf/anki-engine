@@ -15,7 +15,7 @@ public class VaultScanner {
     private static final Logger log = LoggerFactory.getLogger(VaultScanner.class);
     private final CardParser parser = new CardParser();
 
-    public record ScanResult(List<ParsedCard> cards, List<String> invalidFiles, int assignedIdCount) {}
+    public record ScanResult(List<ParsedCard> cards, List<String> invalidFiles, List<String> assignedIdFiles) {}
 
     /**
      * Scans <vaultRoot>/anki/ and returns parsed cards.
@@ -26,12 +26,12 @@ public class VaultScanner {
         Path ankiDir = vaultRoot.resolve("anki");
         if (!Files.isDirectory(ankiDir)) {
             log.warn("anki/ directory not found under {}", vaultRoot);
-            return new ScanResult(List.of(), List.of(), 0);
+            return new ScanResult(List.of(), List.of(), List.of());
         }
 
         List<ParsedCard> cards = new ArrayList<>();
         List<String> invalid = new ArrayList<>();
-        int assignedCount = 0;
+        List<String> assignedIdFiles = new ArrayList<>();
 
         try (var stream = Files.walk(ankiDir, 2)) {
             List<Path> mdFiles = stream
@@ -55,7 +55,7 @@ public class VaultScanner {
 
                 var result = parser.parse(file, deck, vaultRelative);
                 if (result.isPresent()) {
-                    if (result.get().idWasAssigned()) assignedCount++;
+                    if (result.get().idWasAssigned()) assignedIdFiles.add(vaultRelative);
                     cards.add(result.get());
                 } else {
                     invalid.add(vaultRelative);
@@ -65,6 +65,6 @@ public class VaultScanner {
             log.error("Failed to scan vault: {}", e.getMessage());
         }
 
-        return new ScanResult(cards, invalid, assignedCount);
+        return new ScanResult(cards, invalid, assignedIdFiles);
     }
 }

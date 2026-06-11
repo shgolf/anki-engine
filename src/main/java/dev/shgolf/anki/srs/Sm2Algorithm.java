@@ -26,7 +26,9 @@ public final class Sm2Algorithm {
             newInterval = switch (newRepetition) {
                 case 1 -> 1;
                 case 2 -> 6;
-                default -> (int) Math.round(intervalDays * newEf.doubleValue());
+                // DESIGN 4.2: intervalDays' = round(intervalDays × easeFactor) — the unprimed
+                // (pre-update) ease factor, not EF'
+                default -> (int) Math.round(intervalDays * easeFactor.doubleValue());
             };
         } else {
             newRepetition = 0;

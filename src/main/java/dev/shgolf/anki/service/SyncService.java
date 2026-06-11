@@ -32,7 +32,7 @@ public class SyncService {
         this.reviewStateRepo = reviewStateRepo;
     }
 
-    public record SyncSummary(int inserted, int updated, int archived, int assignedIds, List<String> invalidFiles) {}
+    public record SyncSummary(int inserted, int updated, int archived, List<String> assignedIdFiles, List<String> invalidFiles) {}
 
     @Transactional
     public SyncSummary sync(Path vaultRoot) {
@@ -92,6 +92,6 @@ public class SyncService {
             }
         }
 
-        return new SyncSummary(inserted, updated, archived, scan.assignedIdCount(), scan.invalidFiles());
+        return new SyncSummary(inserted, updated, archived, scan.assignedIdFiles(), scan.invalidFiles());
     }
 }

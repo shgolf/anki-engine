@@ -31,13 +31,14 @@ class Sm2AlgorithmTest {
     }
 
     @Test
-    void thirdCorrect_intervalIsRounded() {
-        // interval = round(6 * EF). EF after grade=5: 2.50 + 0.1 = 2.60
-        Sm2Result second = Sm2Algorithm.calculate(1, 1, DEFAULT_EF, 5, TODAY);
-        Sm2Result third = Sm2Algorithm.calculate(second.repetition(), second.intervalDays(), second.easeFactor(), 5, TODAY);
+    void thirdCorrect_intervalUsesPreUpdateEf() {
+        // DESIGN 4.2: intervalDays' = round(intervalDays × easeFactor) with the input (pre-update) EF
+        Sm2Result third = Sm2Algorithm.calculate(2, 6, DEFAULT_EF, 5, TODAY);
         assertThat(third.repetition()).isEqualTo(3);
-        // round(6 * 2.60) = round(15.6) = 16
-        assertThat(third.intervalDays()).isEqualTo(16);
+        // round(6 * 2.50) = 15 — NOT round(6 * 2.60) = 16
+        assertThat(third.intervalDays()).isEqualTo(15);
+        // EF is still updated for the next review: 2.50 + 0.1 = 2.60
+        assertThat(third.easeFactor()).isEqualByComparingTo(new BigDecimal("2.60"));
     }
 
     // --- 不正解でリセット ---
