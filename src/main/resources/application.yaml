@@ -1,0 +1,16 @@
+anki:
+  vault-path: ${ANKI_VAULT_PATH:/home/spica0919/obsidian-vault}
+
+spring:
+  main:
+    web-application-type: none
+  datasource:
+    url: jdbc:postgresql://localhost:5432/anki
+    username: anki
+    password: anki
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
